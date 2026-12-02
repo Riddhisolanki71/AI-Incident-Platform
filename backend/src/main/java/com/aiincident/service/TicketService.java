@@ -64,6 +64,7 @@ public class TicketService {
         return toResponse(withAnalysis);
     }
 
+    @Transactional(readOnly = true)
     public TicketResponse getTicketById(Long ticketId, String requesterEmail) {
         Ticket ticket = getTicketOrThrow(ticketId);
         User requester = getUserOrThrow(requesterEmail);
@@ -71,6 +72,7 @@ public class TicketService {
         return toResponse(ticket);
     }
 
+    @Transactional(readOnly = true)
     public List<TicketResponse> getMyTickets(String customerEmail) {
         User customer = getUserOrThrow(customerEmail);
         return ticketRepository.findByCustomerId(customer.getId()).stream()
@@ -79,6 +81,7 @@ public class TicketService {
     }
 
     /** Support-agent/admin ticket list with optional filters and free-text search. */
+    @Transactional(readOnly = true)
     public List<TicketResponse> searchTickets(TicketStatus status, TicketPriority priority,
                                                TicketCategory category, String search) {
         var spec = TicketSpecifications.filter(status, priority, category, search);
