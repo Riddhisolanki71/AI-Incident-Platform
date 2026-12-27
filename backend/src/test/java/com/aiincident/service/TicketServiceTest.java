@@ -1,6 +1,7 @@
 package com.aiincident.service;
 
 import com.aiincident.dto.TicketCreateRequest;
+import com.aiincident.dto.ResolutionDecisionRequest;
 import com.aiincident.dto.TicketResponse;
 import com.aiincident.dto.TicketStatusUpdateRequest;
 import com.aiincident.exception.ForbiddenOperationException;
@@ -129,4 +130,82 @@ class TicketServiceTest {
 
         assertThat(response.getStatus()).isEqualTo(TicketStatus.RESOLVED);
     }
+
+    @Test
+    void customerApproval_closesResolvedTicketAndPersistsDecision() {
+        Ticket ticket = Ticket.builder().id(21L).customer(customer).status(TicketStatus.RESOLVED)
+                .priority(TicketPriority.MEDIUM).category(TicketCategory.OTHER).build();
+        ResolutionDecisionRequest request = new ResolutionDecisionRequest();
+        request.setApproved(true);
+        when(ticketRepository.findById(21L)).thenReturn(Optional.of(ticket));
+        when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(customer));
+        when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(ticketNoteRepository.findByTicketIdOrderByCreatedAtAsc(21L)).thenReturn(List.of());
+
+        TicketResponse response = ticketService.submitResolutionDecision(21L, "jane@example.com", request);
+
+        assertThat(response.getStatus()).isEqualTo(TicketStatus.CLOSED);
+        assertThat(response.getResolutionApproved()).isTrue();
+        assertThat(response.getResolutionReviewedAt()).isNotNull();
+    }
+
+    @Test
+    void customerRejection_returnsTicketToInProgressAndStoresFeedback() {
+        Ticket ticket = Ticket.builder().id(22L).customer(customer).status(TicketStatus.RESOLVED)
+                .priority(TicketPriority.MEDIUM).category(TicketCategory.OTHER).build();
+        ResolutionDecisionRequest request = new ResolutionDecisionRequest();
+        request.setApproved(false);
+        request.setFeedback("The issue is still happening.");
+        when(ticketRepository.findById(22L)).thenReturn(Optional.of(ticket));
+        when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(customer));
+        when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(ticketNoteRepository.findByTicketIdOrderByCreatedAtAsc(22L)).thenReturn(List.of());
+
+        TicketResponse response = ticketService.submitResolutionDecision(22L, "jane@example.com", request);
+
+        assertThat(response.getStatus()).isEqualTo(TicketStatus.IN_PROGRESS);
+        assertThat(response.getResolutionApproved()).isFalse();
+        assertThat(response.getResolutionFeedback()).isEqualTo("The issue is still happening.");
+    }
+
+    @Test
+    void customerRejectionWithoutFeedback_isRejected() {
+        Ticket ticket = Ticket.builder().id(23L).customer(customer).status(TicketStatus.RESOLVED)
+                .priority(TicketPriority.MEDIUM).category(TicketCategory.OTHER).build();
+        ResolutionDecisionRequest request = new ResolutionDecisionRequest();
+        request.setApproved(false);
+        when(ticketRepository.findById(23L)).thenReturn(Optional.of(ticket));
+        when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(customer));
+
+        assertThatThrownBy(() -> ticketService.submitResolutionDecision(23L, "jane@example.com", request))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("feedback");
+    }
+
+    @Test
+    void customerCannotReviewAnotherCustomersResolution() {
+        User other = User.builder().id(2L).name("Bob").email("bob@example.com").role(Role.CUSTOMER).build();
+        Ticket ticket = Ticket.builder().id(24L).customer(customer).status(TicketStatus.RESOLVED)
+                .priority(TicketPriority.MEDIUM).category(TicketCategory.OTHER).build();
+        ResolutionDecisionRequest request = new ResolutionDecisionRequest();
+        request.setApproved(true);
+        when(ticketRepository.findById(24L)).thenReturn(Optional.of(ticket));
+        when(userRepository.findByEmail("bob@example.com")).thenReturn(Optional.of(other));
+
+        assertThatThrownBy(() -> ticketService.submitResolutionDecision(24L, "bob@example.com", request))
+                .isInstanceOf(ForbiddenOperationException.class);
+    }
+
+    @Test
+    void customerCannotReviewTicketBeforeItIsResolved() {
+        Ticket ticket = Ticket.builder().id(25L).customer(customer).status(TicketStatus.OPEN)
+                .priority(TicketPriority.MEDIUM).category(TicketCategory.OTHER).build();
+        ResolutionDecisionRequest request = new ResolutionDecisionRequest();
+        request.setApproved(true);
+        when(ticketRepository.findById(25L)).thenReturn(Optional.of(ticket));
+        when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(customer));
+
+        assertThatThrownBy(() -> ticketService.submitResolutionDecision(25L, "jane@example.com", request))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("resolved");
+    }
+
 }

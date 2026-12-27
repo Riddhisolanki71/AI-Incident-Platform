@@ -75,6 +75,15 @@ public class Ticket {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
+    @Column(name = "resolution_approved")
+    private Boolean resolutionApproved;
+
+    @Column(name = "resolution_feedback", length = 1000)
+    private String resolutionFeedback;
+
+    @Column(name = "resolution_reviewed_at")
+    private LocalDateTime resolutionReviewedAt;
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();

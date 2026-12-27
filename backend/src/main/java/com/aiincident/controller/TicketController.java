@@ -61,6 +61,16 @@ public class TicketController {
         return ResponseEntity.ok(ticketService.updateStatus(id, request));
     }
 
+    /** The owning customer accepts or rejects a proposed ticket resolution. */
+    @PatchMapping("/{id}/resolution-decision")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<TicketResponse> submitResolutionDecision(
+            @PathVariable Long id,
+            @Valid @RequestBody ResolutionDecisionRequest request) {
+        return ResponseEntity.ok(
+                ticketService.submitResolutionDecision(id, SecurityUtils.currentUserEmail(), request));
+    }
+
     @PatchMapping("/{id}/assign")
     @PreAuthorize("hasAnyRole('SUPPORT_AGENT','ADMIN')")
     public ResponseEntity<TicketResponse> assignAgent(@PathVariable Long id,

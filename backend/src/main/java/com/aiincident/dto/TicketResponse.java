@@ -29,6 +29,10 @@ public class TicketResponse {
     private TicketAnalysisResponse analysis;
     private List<TicketNoteResponse> notes;
 
+    private Boolean resolutionApproved;
+    private String resolutionFeedback;
+    private LocalDateTime resolutionReviewedAt;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

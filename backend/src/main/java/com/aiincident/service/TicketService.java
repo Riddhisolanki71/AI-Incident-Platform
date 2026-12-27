@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Slf4j
@@ -93,7 +94,42 @@ public class TicketService {
     @Transactional
     public TicketResponse updateStatus(Long ticketId, TicketStatusUpdateRequest request) {
         Ticket ticket = getTicketOrThrow(ticketId);
+        if (request.getStatus() == TicketStatus.CLOSED) {
+            throw new IllegalArgumentException("Only the customer can close a resolved ticket by approving its resolution");
+        }
         ticket.setStatus(request.getStatus());
+        return toResponse(ticketRepository.save(ticket));
+    }
+
+    /**
+     * Allows only the ticket-owning customer to accept or reject a proposed
+     * resolution. Approval closes the ticket; rejection returns it to IN_PROGRESS.
+     */
+    @Transactional
+    public TicketResponse submitResolutionDecision(Long ticketId, String customerEmail,
+                                                   ResolutionDecisionRequest request) {
+        Ticket ticket = getTicketOrThrow(ticketId);
+        User customer = getUserOrThrow(customerEmail);
+        assertCanView(ticket, customer);
+
+        if (customer.getRole() != Role.CUSTOMER
+                || !ticket.getCustomer().getId().equals(customer.getId())) {
+            throw new ForbiddenOperationException("Only the ticket owner can review its resolution");
+        }
+        if (ticket.getStatus() != TicketStatus.RESOLVED) {
+            throw new IllegalStateException("A ticket can only be reviewed after it has been resolved");
+        }
+
+        String feedback = request.getFeedback() == null ? "" : request.getFeedback().trim();
+        if (Boolean.FALSE.equals(request.getApproved()) && feedback.isBlank()) {
+            throw new IllegalArgumentException("Please provide feedback when rejecting a resolution");
+        }
+
+        ticket.setResolutionApproved(request.getApproved());
+        ticket.setResolutionFeedback(feedback.isBlank() ? null : feedback);
+        ticket.setResolutionReviewedAt(LocalDateTime.now());
+        ticket.setStatus(Boolean.TRUE.equals(request.getApproved())
+                ? TicketStatus.CLOSED : TicketStatus.IN_PROGRESS);
         return toResponse(ticketRepository.save(ticket));
     }
 
@@ -192,6 +228,9 @@ public class TicketService {
                 .assignedAgent(ticket.getAssignedAgent() != null ? toSummary(ticket.getAssignedAgent()) : null)
                 .analysis(analysisResponse)
                 .notes(notes)
+                .resolutionApproved(ticket.getResolutionApproved())
+                .resolutionFeedback(ticket.getResolutionFeedback())
+                .resolutionReviewedAt(ticket.getResolutionReviewedAt())
                 .createdAt(ticket.getCreatedAt())
                 .updatedAt(ticket.getUpdatedAt())
                 .build();

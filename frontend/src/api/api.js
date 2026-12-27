@@ -75,6 +75,11 @@ export const searchTickets = (params = {}) => {
 };
 export const updateTicketStatus = (id, status) =>
   request(`/tickets/${id}/status`, { method: "PATCH", body: { status } });
+export const submitResolutionDecision = (id, approved, feedback = "") =>
+  request(`/tickets/${id}/resolution-decision`, {
+    method: "PATCH",
+    body: { approved, feedback },
+  });
 export const assignTicket = (id, agentId) =>
   request(`/tickets/${id}/assign`, { method: "PATCH", body: { agentId } });
 export const addTicketNote = (id, content) =>

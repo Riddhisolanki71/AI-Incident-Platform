@@ -486,3 +486,13 @@ ai-incident-platform/
         ├── pages/              # Login, Register, dashboards, ticket pages
         └── styles/index.css
 ```
+
+
+## Customer Resolution Approval
+
+When support staff mark a ticket as `RESOLVED`, the ticket owner can review the
+proposed resolution from the ticket details page. The customer can approve it,
+which moves the ticket to `CLOSED`, or reject it with required feedback, which
+returns the ticket to `IN_PROGRESS` for further support work. The decision,
+feedback, and review timestamp are stored on the ticket. Only the owning
+customer can submit the decision.

@@ -4,7 +4,7 @@ import * as api from "../api/api";
 import { useAuth } from "../context/AuthContext";
 import { StatusBadge, PriorityBadge, SentimentBadge, AnalyzedByBadge } from "../components/Badge";
 
-const STATUSES = ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"];
+const STATUSES = ["OPEN", "IN_PROGRESS", "RESOLVED"];
 
 export default function TicketDetails() {
   const { id } = useParams();
@@ -17,6 +17,8 @@ export default function TicketDetails() {
   const [loading, setLoading] = useState(true);
   const [noteText, setNoteText] = useState("");
   const [savingNote, setSavingNote] = useState(false);
+  const [resolutionFeedback, setResolutionFeedback] = useState("");
+  const [savingDecision, setSavingDecision] = useState(false);
 
   const loadTicket = useCallback(async () => {
     try {
@@ -52,6 +54,24 @@ export default function TicketDetails() {
       setTicket(updated);
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  async function handleResolutionDecision(approved) {
+    if (!approved && !resolutionFeedback.trim()) {
+      setError("Please explain why the proposed resolution was not accepted.");
+      return;
+    }
+    setSavingDecision(true);
+    setError("");
+    try {
+      const updated = await api.submitResolutionDecision(id, approved, resolutionFeedback);
+      setTicket(updated);
+      setResolutionFeedback("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingDecision(false);
     }
   }
 
@@ -140,6 +160,54 @@ export default function TicketDetails() {
               <p className="empty-state">No analysis available for this ticket.</p>
             )}
           </div>
+
+          {!isStaff && ticket.status === "RESOLVED" && (
+            <div className="card" style={{ marginBottom: "1.25rem", border: "1px solid #86efac" }}>
+              <h2 className="section-title">Review the proposed resolution</h2>
+              <p>
+                Our support team has marked this ticket as resolved. Please review the
+                suggested resolution above and confirm whether your issue is fixed.
+              </p>
+              <div className="form-group">
+                <label htmlFor="resolution-feedback">Feedback (required if you reject)</label>
+                <textarea
+                  id="resolution-feedback"
+                  className="form-control"
+                  placeholder="Tell us what is still not working..."
+                  value={resolutionFeedback}
+                  maxLength={1000}
+                  onChange={(e) => setResolutionFeedback(e.target.value)}
+                  style={{ minHeight: 85 }}
+                />
+              </div>
+              <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+                <button className="btn btn-primary" disabled={savingDecision}
+                  onClick={() => handleResolutionDecision(true)}>
+                  {savingDecision ? "Submitting..." : "Approve and close ticket"}
+                </button>
+                <button className="btn btn-secondary"
+                  disabled={savingDecision || !resolutionFeedback.trim()}
+                  onClick={() => handleResolutionDecision(false)}>
+                  Reject and request more help
+                </button>
+              </div>
+            </div>
+          )}
+
+          {ticket.resolutionApproved !== null && ticket.resolutionApproved !== undefined && (
+            <div className="card" style={{ marginBottom: "1.25rem" }}>
+              <h2 className="section-title">Customer resolution review</h2>
+              <p>Customer decision: <strong>{ticket.resolutionApproved ? "Approved" : "Rejected"}</strong></p>
+              {ticket.resolutionFeedback && (
+                <p style={{ whiteSpace: "pre-wrap" }}>
+                  <strong>Customer feedback:</strong> {ticket.resolutionFeedback}
+                </p>
+              )}
+              {ticket.resolutionReviewedAt && (
+                <p className="note-meta">Reviewed {new Date(ticket.resolutionReviewedAt).toLocaleString()}</p>
+              )}
+            </div>
+          )}
 
           {isStaff && (
             <div className="card">
