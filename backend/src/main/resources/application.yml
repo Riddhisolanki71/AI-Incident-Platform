@@ -1,3 +1,4 @@
+
 server:
   port: ${PORT:${SERVER_PORT:8081}}
 
@@ -13,8 +14,6 @@ spring:
 
   jpa:
     hibernate:
-      # 'update' is convenient for the base version so the schema is created automatically.
-      # Switch to 'validate' + a migration tool (e.g. Flyway) once the schema stabilizes.
       ddl-auto: ${DDL_AUTO:update}
     show-sql: ${SHOW_SQL:false}
     properties:
@@ -24,17 +23,21 @@ spring:
 
 app:
   jwt:
-    # Must be set as an environment variable in real deployments. Never commit a real secret.
     secret: ${JWT_SECRET:CHANGE_ME_DEV_ONLY_CHANGE_ME_DEV_ONLY_CHANGE_ME}
-    expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24h
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
 
   ai:
-    # provider = "anthropic" uses the real Claude API. provider = "mock" uses a clearly-labelled
-    # deterministic mock implementation (useful when no API key is configured).
+    # Supported providers: mock, anthropic, gemini
     provider: ${AI_PROVIDER:mock}
+
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-2.5-flash}
+      api-url: ${GEMINI_API_URL:https://generativelanguage.googleapis.com/v1beta/models}
+
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:}
       model: ${ANTHROPIC_MODEL:claude-3-5-haiku-20241022}
